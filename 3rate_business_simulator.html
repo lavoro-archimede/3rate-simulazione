@@ -1,0 +1,1208 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- Impedisce l'indicizzazione sui motori di ricerca -->
+    <meta name="robots" content="noindex, nofollow">
+    <title>3RATE BUSINESS SIMULATOR</title>
+    
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS via CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                    colors: {
+                        navy: {
+                            950: '#06101F',
+                            900: '#0A192F',
+                            800: '#112240',
+                            700: '#1D3557',
+                        },
+                        brand: {
+                            blue: '#00A8E8',
+                            light: '#38BDF8',
+                            soft: '#E0F2FE',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Chart.js via CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        /* Stili personalizzati e transizioni fluide */
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            background-color: #F1F5F9;
+            color: #0A192F;
+        }
+
+        /* Slider personalizzato */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: #CBD5E1;
+            height: 8px;
+            border-radius: 9999px;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: #00A8E8;
+            border: 3px solid #FFFFFF;
+            box-shadow: 0 2px 6px rgba(10, 25, 47, 0.25);
+            cursor: pointer;
+            transition: transform 0.15s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.12);
+        }
+
+        /* Modalità Presentazione Cliente (caratteri più grandi e puliti per Zoom) */
+        body.presentation-mode .hide-in-presentation {
+            display: none !important;
+        }
+        body.presentation-mode .pres-layout {
+            grid-template-columns: 1fr !important;
+        }
+        body.presentation-mode .pres-kpi-value {
+            font-size: 2.25rem !important;
+            line-height: 2.5rem !important;
+        }
+        body.presentation-mode .pres-kpi-label {
+            font-size: 0.95rem !important;
+        }
+        body.presentation-mode .pres-banner {
+            display: flex !important;
+        }
+
+        /* Stili dedicati alla stampa / Esportazione PDF */
+        @media print {
+            body {
+                background-color: #FFFFFF !important;
+                color: #000000 !important;
+                font-size: 11pt !important;
+            }
+            .no-print,
+            #login-screen,
+            #hero-screen,
+            #modal-saved,
+            #modal-confirm {
+                display: none !important;
+            }
+            #dashboard-screen {
+                display: block !important;
+            }
+            .print-only {
+                display: block !important;
+            }
+            .print-card {
+                border: 1px solid #CBD5E1 !important;
+                box-shadow: none !important;
+                break-inside: avoid;
+            }
+            .print-grid-2 {
+                display: grid !important;
+                grid-template-columns: 1fr 1fr !important;
+                gap: 1rem !important;
+            }
+            @page {
+                margin: 12mm;
+                size: A4 portrait;
+            }
+        }
+    </style>
+</head>
+<body class="antialiased min-h-screen flex flex-col">
+
+    <!-- =========================================================
+         NOTIFICA TOAST (sostituisce alert/confirm invasivi)
+    ========================================================== -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 hidden transform transition-all duration-300 no-print">
+        <div class="bg-navy-900 text-white px-5 py-3 rounded-xl shadow-2xl border border-brand-blue/40 flex items-center gap-3 text-sm font-medium">
+            <span id="toast-icon">ℹ️</span>
+            <span id="toast-message">Messaggio</span>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         MODALE DI CONFERMA (per Azzeramento / Eliminazione)
+    ========================================================== -->
+    <div id="modal-confirm" class="fixed inset-0 z-50 hidden bg-navy-950/70 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+            <h3 id="confirm-title" class="text-lg font-bold text-navy-900 mb-2">Conferma operazione</h3>
+            <p id="confirm-text" class="text-sm text-slate-600 mb-6">Sei sicuro di voler procedere?</p>
+            <div class="flex justify-end gap-3">
+                <button id="confirm-cancel" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition">Annulla</button>
+                <button id="confirm-ok" class="px-5 py-2 rounded-xl text-sm font-semibold bg-red-600 text-white hover:bg-red-700 transition">Conferma</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         MODALE SIMULAZIONI SALVATE (localStorage)
+    ========================================================== -->
+    <div id="modal-saved" class="fixed inset-0 z-50 hidden bg-navy-950/70 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-slate-200 max-h-[85vh] flex flex-col">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-4 mb-4">
+                <div>
+                    <h3 class="text-lg font-bold text-navy-900">Simulazioni Salvate in Locale</h3>
+                    <p class="text-xs text-slate-500">I dati rimangono privati nel browser del consulente.</p>
+                </div>
+                <button onclick="closeSavedModal()" class="p-2 rounded-lg text-slate-400 hover:text-navy-900 hover:bg-slate-100 transition">✕</button>
+            </div>
+            <div id="saved-list" class="space-y-3 overflow-y-auto pr-1 flex-1">
+                <!-- Popolato via JavaScript -->
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         1. SCHERMATA ACCESSO PROTETTIVO (Login Locale)
+    ========================================================== -->
+    <section id="login-screen" class="min-h-screen bg-gradient-to-br from-navy-950 via-navy-900 to-navy-800 flex items-center justify-center p-4">
+        <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden border border-white/10">
+            <div class="bg-navy-900 px-8 py-7 text-center relative">
+                <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-brand-blue/20 text-brand-light mb-3 border border-brand-blue/30">
+                    <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+                    </svg>
+                </div>
+                <h1 class="text-2xl font-extrabold text-white tracking-tight">3RATE <span class="text-brand-light">BUSINESS</span></h1>
+                <p class="text-xs text-slate-300 mt-1 uppercase tracking-widest">Area Riservata Consulente</p>
+            </div>
+            <form id="login-form" class="p-8 space-y-5">
+                <div>
+                    <label for="login-user" class="block text-xs font-semibold text-navy-900 uppercase tracking-wider mb-1.5">Utente</label>
+                    <input type="text" id="login-user" required autocomplete="username" placeholder="Inserisci nome utente"
+                        class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20 outline-none text-sm transition">
+                </div>
+                <div>
+                    <label for="login-pass" class="block text-xs font-semibold text-navy-900 uppercase tracking-wider mb-1.5">Password / PIN</label>
+                    <input type="password" id="login-pass" required autocomplete="current-password" placeholder="••••••••"
+                        class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20 outline-none text-sm transition">
+                </div>
+                <div class="flex items-center justify-between">
+                    <label class="flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+                        <input type="checkbox" id="login-remember" class="rounded border-slate-300 text-brand-blue focus:ring-brand-blue">
+                        Ricorda sessione su questo dispositivo
+                    </label>
+                </div>
+                <p id="login-error" class="hidden text-xs font-medium text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                    Credenziali non valide. Riprova.
+                </p>
+                <button type="submit" class="w-full py-3.5 rounded-xl bg-navy-900 hover:bg-navy-800 text-white font-bold text-sm shadow-lg shadow-navy-900/20 transition transform active:scale-[0.99]">
+                    Accedi al Simulatore
+                </button>
+                <div class="pt-3 border-t border-slate-100 text-center">
+                    <p class="text-[11px] text-slate-400">
+                        Nota consulente (credenziali predefinite locali): <span class="font-semibold text-slate-600">admin</span> / <span class="font-semibold text-slate-600">3rate2026</span>
+                    </p>
+                </div>
+            </form>
+        </div>
+    </section>
+
+    <!-- =========================================================
+         2. SCHERMATA INIZIALE (Hero)
+    ========================================================== -->
+    <section id="hero-screen" class="hidden min-h-screen bg-gradient-to-br from-navy-950 via-navy-900 to-navy-800 text-white flex flex-col justify-between p-6 md:p-12">
+        <header class="flex items-center justify-between max-w-6xl w-full mx-auto">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-brand-blue flex items-center justify-center font-black text-navy-950 text-sm">3R</div>
+                <span class="font-bold tracking-wide text-sm md:text-base">3RATE <span class="text-brand-light">SIMULATOR</span></span>
+            </div>
+            <button onclick="logout()" class="text-xs text-slate-300 hover:text-white border border-white/15 hover:border-white/30 px-3.5 py-2 rounded-xl transition">
+                Esci
+            </button>
+        </header>
+
+        <main class="max-w-4xl mx-auto text-center py-12">
+            <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-brand-blue/15 border border-brand-blue/30 text-brand-light text-xs font-semibold tracking-wide mb-6">
+                <span class="w-2 h-2 rounded-full bg-brand-light animate-pulse"></span>
+                Strumento Commerciale · Klarna &amp; Scalapay
+            </div>
+            <h1 class="text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-tight leading-tight mb-6">
+                3RATE BUSINESS<br>
+                <span class="text-transparent bg-clip-text bg-gradient-to-r from-brand-blue to-brand-light">SIMULATOR</span>
+            </h1>
+            <p class="text-base sm:text-lg md:text-xl text-slate-300 max-w-2xl mx-auto leading-relaxed mb-10">
+                Scopri quanto fatturato potresti recuperare offrendo ai tuoi clienti la possibilità di pagare in 3 rate.
+            </p>
+            <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
+                <button onclick="openDashboard()" class="w-full sm:w-auto px-10 py-4 rounded-2xl bg-brand-blue hover:bg-brand-light text-navy-950 font-extrabold text-base shadow-xl shadow-brand-blue/25 transition transform hover:-translate-y-0.5">
+                    INIZIA SIMULAZIONE
+                </button>
+                <button onclick="openSavedModal()" class="w-full sm:w-auto px-8 py-4 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/20 text-white font-semibold text-base transition">
+                    Simulazioni Salvate
+                </button>
+            </div>
+        </main>
+
+        <footer class="max-w-6xl w-full mx-auto text-center text-xs text-slate-400">
+            Uso riservato ai consulenti commerciali. I risultati sono simulazioni indicative e non costituiscono garanzia di vendita.
+        </footer>
+    </section>
+
+    <!-- =========================================================
+         3. DASHBOARD PRINCIPALE
+    ========================================================== -->
+    <div id="dashboard-screen" class="hidden flex-1 flex flex-col">
+
+        <!-- Banner attivo solo in Modalità Presentazione Cliente -->
+        <div class="pres-banner hidden bg-brand-blue text-navy-950 px-6 py-2.5 items-center justify-between text-sm font-bold no-print">
+            <div class="flex items-center gap-2">
+                <span>🎯</span>
+                <span>MODALITÀ PRESENTAZIONE CLIENTE ATTIVA</span>
+            </div>
+            <button onclick="togglePresentationMode()" class="px-3.5 py-1 rounded-lg bg-navy-900 text-white text-xs font-semibold hover:bg-navy-800 transition">
+                Esci dalla presentazione
+            </button>
+        </div>
+
+        <!-- Intestazione solo Stampa / PDF -->
+        <div class="print-only hidden border-b-2 border-navy-900 pb-4 mb-6">
+            <div class="flex items-start justify-between">
+                <div>
+                    <h1 class="text-2xl font-extrabold text-navy-900">3RATE BUSINESS SIMULATOR</h1>
+                    <p class="text-sm text-slate-600">Riepilogo economico indicativo — Soluzione 3 rate (Klarna &amp; Scalapay)</p>
+                </div>
+                <div class="text-right text-xs text-slate-600">
+                    <p><strong>Data:</strong> <span id="print-date"></span></p>
+                    <p><strong>Periodo:</strong> <span id="print-period"></span></p>
+                    <p><strong>Piano selezionato:</strong> <span id="print-plan"></span></p>
+                </div>
+            </div>
+            <div class="mt-4 pt-3 border-t border-slate-200 flex flex-wrap gap-6 text-sm">
+                <p><strong>Azienda:</strong> <span id="print-company">—</span></p>
+                <p><strong>Settore:</strong> <span id="print-sector">—</span></p>
+            </div>
+        </div>
+
+        <!-- HEADER / TOOLBAR SUPERIORE -->
+        <header class="bg-navy-900 text-white sticky top-0 z-40 shadow-lg no-print">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+                <!-- Logo & Titolo -->
+                <div class="flex items-center gap-3">
+                    <button onclick="backToHero()" class="w-9 h-9 rounded-xl bg-brand-blue flex items-center justify-center font-black text-navy-950 text-sm hover:bg-brand-light transition" title="Torna alla schermata iniziale">
+                        3R
+                    </button>
+                    <div>
+                        <h1 class="text-sm sm:text-base font-extrabold tracking-tight leading-none">3RATE BUSINESS <span class="text-brand-light">SIMULATOR</span></h1>
+                        <p id="header-period-label" class="text-[11px] text-slate-300 mt-0.5">Periodo attivo: Simulazione Mensile</p>
+                    </div>
+                </div>
+
+                <!-- Toggle Periodo Ben Visibile -->
+                <div class="inline-flex bg-navy-800 p-1 rounded-xl border border-white/10">
+                    <button id="btn-period-monthly" onclick="setPeriod('monthly')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition bg-brand-blue text-navy-950 shadow">
+                        SIMULAZIONE MENSILE
+                    </button>
+                    <button id="btn-period-annual" onclick="setPeriod('annual')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition text-slate-300 hover:text-white">
+                        SIMULAZIONE ANNUALE
+                    </button>
+                </div>
+
+                <!-- Azioni Rapide Toolbar -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <button id="btn-presentation" onclick="togglePresentationMode()" class="px-3 py-2 rounded-xl bg-brand-blue/20 hover:bg-brand-blue/30 border border-brand-blue/40 text-brand-light text-xs font-bold transition">
+                        Presentazione Cliente
+                    </button>
+                    <button onclick="saveSimulation()" class="hide-in-presentation px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition">
+                        Salva
+                    </button>
+                    <button onclick="openSavedModal()" class="hide-in-presentation px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition">
+                        Archivio
+                    </button>
+                    <button onclick="exportPDF()" class="hide-in-presentation px-3 py-2 rounded-xl bg-white text-navy-900 hover:bg-slate-100 text-xs font-bold transition">
+                        Esporta PDF
+                    </button>
+                    <button onclick="confirmReset()" class="hide-in-presentation px-3 py-2 rounded-xl bg-red-500/20 hover:bg-red-500/30 border border-red-400/30 text-red-200 text-xs font-semibold transition">
+                        Azzera
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- CONTENUTO PRINCIPALE -->
+        <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6 flex-1">
+
+            <!-- GRIGLIA PRINCIPALE: INPUT + RISULTATI -->
+            <div class="pres-layout grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+                <!-- COLONNA SINISTRA: DATI AZIENDALI E COMMERCIALI -->
+                <aside class="lg:col-span-4 bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-5 print-card">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                        <div>
+                            <h2 class="text-base font-bold text-navy-900">Dati Aziendali e Ipotesi</h2>
+                            <p class="text-xs text-slate-500">Modifica i valori: i calcoli si aggiornano in tempo reale.</p>
+                        </div>
+                        <span class="px-2.5 py-1 rounded-lg bg-brand-soft text-navy-900 text-[11px] font-bold">Base Mensile</span>
+                    </div>
+
+                    <!-- Nome azienda -->
+                    <div>
+                        <label for="input-company" class="block text-xs font-semibold text-navy-900 mb-1.5">Nome azienda o attività</label>
+                        <input type="text" id="input-company" placeholder="Es. Ottica Centrale S.r.l." value="Azienda Cliente Demo"
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20 outline-none text-sm font-medium transition">
+                    </div>
+
+                    <!-- Settore merceologico -->
+                    <div>
+                        <label for="input-sector" class="block text-xs font-semibold text-navy-900 mb-1.5">Settore merceologico</label>
+                        <select id="input-sector" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20 outline-none text-sm bg-white transition">
+                            <option value="Palestre e centri fitness">Palestre e centri fitness</option>
+                            <option value="Centri estetici">Centri estetici</option>
+                            <option value="Ottica">Ottica</option>
+                            <option value="Arredamento">Arredamento</option>
+                            <option value="Elettronica e informatica">Elettronica e informatica</option>
+                            <option value="Automotive">Automotive</option>
+                            <option value="Turismo e viaggi">Turismo e viaggi</option>
+                            <option value="Studi professionali">Studi professionali</option>
+                            <option value="Negozi e commercio" selected>Negozi e commercio</option>
+                            <option value="Altri settori">Altri settori</option>
+                        </select>
+                    </div>
+
+                    <!-- Scontrino medio -->
+                    <div>
+                        <label for="input-ticket" class="block text-xs font-semibold text-navy-900 mb-1.5">Scontrino medio (€)</label>
+                        <div class="relative">
+                            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-semibold text-sm">€</span>
+                            <input type="number" id="input-ticket" min="0" step="10" value="350"
+                                class="w-full pl-8 pr-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20 outline-none text-sm font-semibold transition">
+                        </div>
+                    </div>
+
+                    <!-- Opportunità perse (base mensile) -->
+                    <div>
+                        <label for="input-lost" class="block text-xs font-semibold text-navy-900 mb-1">
+                            Clienti indecisi / vendite perse <span class="text-brand-blue font-bold">(al mese)</span>
+                        </label>
+                        <input type="number" id="input-lost" min="0" step="1" value="15"
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20 outline-none text-sm font-semibold transition">
+                        <p id="hint-lost-annual" class="text-[11px] text-slate-500 mt-1">In modalità annuale corrisponde a <strong>180</strong> opportunità.</p>
+                    </div>
+
+                    <!-- Percentuale recupero (0% - 100%) -->
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label for="input-recovery-num" class="text-xs font-semibold text-navy-900">Percentuale ipotizzata di recupero</label>
+                            <div class="flex items-center gap-1">
+                                <input type="number" id="input-recovery-num" min="0" max="100" step="1" value="30"
+                                    class="w-16 px-2 py-1 rounded-lg border border-slate-300 text-right text-sm font-bold text-brand-blue outline-none focus:border-brand-blue">
+                                <span class="text-sm font-bold text-navy-900">%</span>
+                            </div>
+                        </div>
+                        <input type="range" id="input-recovery-range" min="0" max="100" step="1" value="30" class="w-full">
+                        <div class="flex justify-between text-[10px] text-slate-400 mt-1">
+                            <span>0%</span><span>50%</span><span>100%</span>
+                        </div>
+                    </div>
+
+                    <!-- Volume transazioni Klarna e Scalapay (base mensile) -->
+                    <div>
+                        <label for="input-volume" class="block text-xs font-semibold text-navy-900 mb-1">
+                            Volume transazioni 3Rate ipotizzato <span class="text-brand-blue font-bold">(€ / mese)</span>
+                        </label>
+                        <div class="relative">
+                            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-semibold text-sm">€</span>
+                            <input type="number" id="input-volume" min="0" step="100" value="3000"
+                                class="w-full pl-8 pr-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20 outline-none text-sm font-semibold transition">
+                        </div>
+                        <p class="text-[11px] text-slate-500 mt-1">
+                            Su questo volume si applica la commissione del <strong>4,99%</strong> (esente IVA).
+                            <span id="hint-volume-annual" class="block text-slate-500 mt-0.5">Annualizzato: € 36.000,00</span>
+                        </p>
+                    </div>
+
+                    <!-- Nota metodologica -->
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-[11px] text-slate-600 leading-relaxed">
+                        <strong>Nota:</strong> il fatturato potenzialmente recuperabile e il volume delle transazioni 3Rate non vengono sommati automaticamente poiché possono sovrapporsi.
+                    </div>
+                </aside>
+
+                <!-- COLONNA DESTRA: DASHBOARD RISULTATI -->
+                <section class="lg:col-span-8 space-y-6">
+
+                    <!-- Intestazione Dinamica Risultati -->
+                    <div class="bg-gradient-to-r from-navy-900 to-navy-800 text-white rounded-2xl p-5 sm:p-6 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4 print-card">
+                        <div>
+                            <p class="text-xs font-semibold text-brand-light uppercase tracking-wider mb-1">
+                                Simulazione Indicativa · <span id="badge-period">MENSILE</span>
+                            </p>
+                            <h2 id="summary-company-title" class="text-xl sm:text-2xl font-extrabold">Azienda Cliente Demo</h2>
+                            <p id="summary-sector-subtitle" class="text-xs text-slate-300 mt-0.5">Settore: Negozi e commercio · Piano selezionato: <strong id="summary-plan-name" class="text-white">Superior</strong></p>
+                        </div>
+                        <div class="text-left sm:text-right bg-white/10 rounded-xl px-4 py-3 border border-white/10">
+                            <p class="text-[11px] text-slate-300 uppercase tracking-wide">Differenza economica indicativa</p>
+                            <p id="hero-diff-value" class="text-2xl sm:text-3xl font-extrabold text-brand-light">€ 0,00</p>
+                            <p class="text-[10px] text-slate-300">dopo i costi considerati (non è utile netto)</p>
+                        </div>
+                    </div>
+
+                    <!-- GRIGLIA KPI GRANDI -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 print-grid-2">
+                        <!-- Fatturato recuperabile -->
+                        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm print-card">
+                            <p class="pres-kpi-label text-xs font-semibold text-slate-500 uppercase tracking-wider">Fatturato potenzialmente recuperabile</p>
+                            <p id="kpi-revenue" class="pres-kpi-value text-2xl sm:text-3xl font-extrabold text-navy-900 mt-2">€ 0,00</p>
+                            <p id="kpi-revenue-sub" class="text-[11px] text-slate-500 mt-1.5">Riferito al mese selezionato</p>
+                        </div>
+
+                        <!-- Vendite recuperate -->
+                        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm print-card">
+                            <p class="pres-kpi-label text-xs font-semibold text-slate-500 uppercase tracking-wider">Vendite potenzialmente recuperate</p>
+                            <p id="kpi-sales" class="pres-kpi-value text-2xl sm:text-3xl font-extrabold text-brand-blue mt-2">0,00</p>
+                            <p id="kpi-sales-sub" class="text-[11px] text-slate-500 mt-1.5">Media statistica nel periodo</p>
+                        </div>
+
+                        <!-- Volume transazioni 3Rate -->
+                        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm print-card">
+                            <p class="pres-kpi-label text-xs font-semibold text-slate-500 uppercase tracking-wider">Volume transazioni 3Rate</p>
+                            <p id="kpi-volume" class="pres-kpi-value text-2xl sm:text-3xl font-extrabold text-navy-900 mt-2">€ 0,00</p>
+                            <p class="text-[11px] text-slate-500 mt-1.5">Ipotesi transato Klarna &amp; Scalapay</p>
+                        </div>
+
+                        <!-- Commissioni 3Rate -->
+                        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm print-card">
+                            <p class="pres-kpi-label text-xs font-semibold text-slate-500 uppercase tracking-wider">Commissioni 3Rate (4,99%)</p>
+                            <p id="kpi-commission" class="pres-kpi-value text-2xl sm:text-3xl font-extrabold text-amber-600 mt-2">€ 0,00</p>
+                            <p class="text-[11px] text-slate-500 mt-1.5">Aliquota 4,99% esente IVA</p>
+                        </div>
+
+                        <!-- Costo adesione annuale -->
+                        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm print-card">
+                            <p class="pres-kpi-label text-xs font-semibold text-slate-500 uppercase tracking-wider">Quota adesione (<span id="kpi-plan-tag">Superior</span>)</p>
+                            <p id="kpi-fee-gross" class="pres-kpi-value text-2xl sm:text-3xl font-extrabold text-navy-900 mt-2">€ 730,78</p>
+                            <p id="kpi-fee-detail" class="text-[11px] text-slate-500 mt-1.5">€ 599,00 + IVA 22% (annuale)</p>
+                        </div>
+
+                        <!-- Totale costi stimati -->
+                        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm print-card">
+                            <p class="pres-kpi-label text-xs font-semibold text-slate-500 uppercase tracking-wider">Totale costi stimati</p>
+                            <p id="kpi-total-costs" class="pres-kpi-value text-2xl sm:text-3xl font-extrabold text-rose-600 mt-2">€ 0,00</p>
+                            <p id="kpi-total-costs-sub" class="text-[11px] text-slate-500 mt-1.5">Commissioni + quota annuale (IVA incl.)</p>
+                        </div>
+                    </div>
+
+                    <!-- RIEPILOGO MENSILE vs ANNUALE RAPIDO -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div class="bg-sky-50 border border-sky-200 rounded-2xl p-4 flex items-center justify-between print-card">
+                            <div>
+                                <p class="text-xs font-bold text-navy-900 uppercase">Fatturato recuperabile / Mese</p>
+                                <p class="text-[11px] text-slate-600">Stima su base mensile</p>
+                            </div>
+                            <p id="quick-rev-monthly" class="text-xl font-extrabold text-navy-900">€ 0,00</p>
+                        </div>
+                        <div class="bg-sky-50 border border-sky-200 rounded-2xl p-4 flex items-center justify-between print-card">
+                            <div>
+                                <p class="text-xs font-bold text-navy-900 uppercase">Fatturato recuperabile / Anno</p>
+                                <p class="text-[11px] text-slate-600">Stima annualizzata (×12)</p>
+                            </div>
+                            <p id="quick-rev-annual" class="text-xl font-extrabold text-brand-blue">€ 0,00</p>
+                        </div>
+                    </div>
+
+                    <!-- GRAFICO A BARRE (Chart.js) -->
+                    <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm print-card">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                            <div>
+                                <h3 class="text-base font-bold text-navy-900">Confronto Economico Indicativo</h3>
+                                <p class="text-xs text-slate-500">Fatturato potenzialmente recuperabile rispetto a commissioni, quota annuale e totale costi.</p>
+                            </div>
+                            <span id="chart-period-badge" class="px-2.5 py-1 rounded-lg bg-slate-100 text-navy-900 text-xs font-semibold">Vista Mensile</span>
+                        </div>
+                        <div class="relative h-72 w-full">
+                            <canvas id="comparisonChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- TABELLA CONFRONTO IMMEDIATO ADVANCE vs SUPERIOR -->
+                    <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm overflow-hidden print-card">
+                        <h3 class="text-base font-bold text-navy-900 mb-1">Confronto Rapido: Advance vs Superior</h3>
+                        <p class="text-xs text-slate-500 mb-4">Entrambe le soluzioni calcolate istantaneamente con i dati attuali (<span id="table-period-note">periodo mensile</span>).</p>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-sm text-left border-collapse">
+                                <thead>
+                                    <tr class="border-b border-slate-200 text-xs uppercase text-slate-500">
+                                        <th class="py-2.5 pr-4">Voce economica</th>
+                                        <th class="py-2.5 px-4 text-right">ADVANCE</th>
+                                        <th class="py-2.5 pl-4 text-right text-brand-blue">SUPERIOR</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100">
+                                    <tr>
+                                        <td class="py-2.5 pr-4 font-medium text-slate-700">Fatturato potenzialmente recuperabile</td>
+                                        <td id="cmp-adv-rev" class="py-2.5 px-4 text-right font-semibold">€ 0,00</td>
+                                        <td id="cmp-sup-rev" class="py-2.5 pl-4 text-right font-semibold">€ 0,00</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="py-2.5 pr-4 font-medium text-slate-700">Commissioni 3Rate (4,99% esente IVA)</td>
+                                        <td id="cmp-adv-comm" class="py-2.5 px-4 text-right">€ 0,00</td>
+                                        <td id="cmp-sup-comm" class="py-2.5 pl-4 text-right">€ 0,00</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="py-2.5 pr-4 font-medium text-slate-700">Quota annuale (al netto IVA)</td>
+                                        <td class="py-2.5 px-4 text-right">€ 399,00</td>
+                                        <td class="py-2.5 pl-4 text-right">€ 599,00</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="py-2.5 pr-4 font-medium text-slate-700">Quota annuale (IVA 22% inclusa)</td>
+                                        <td class="py-2.5 px-4 text-right">€ 486,78</td>
+                                        <td class="py-2.5 pl-4 text-right">€ 730,78</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="py-2.5 pr-4 font-semibold text-navy-900">Totale costi stimati (IVA inclusa su quota)</td>
+                                        <td id="cmp-adv-total" class="py-2.5 px-4 text-right font-bold text-rose-600">€ 0,00</td>
+                                        <td id="cmp-sup-total" class="py-2.5 pl-4 text-right font-bold text-rose-600">€ 0,00</td>
+                                    </tr>
+                                    <tr class="bg-slate-50">
+                                        <td class="py-3 pr-4 font-bold text-navy-900">Differenza economica indicativa</td>
+                                        <td id="cmp-adv-diff" class="py-3 px-4 text-right font-extrabold text-navy-900">€ 0,00</td>
+                                        <td id="cmp-sup-diff" class="py-3 pl-4 text-right font-extrabold text-brand-blue">€ 0,00</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- =========================================================
+                 7. CONFRONTO ADESIONI ANNUALI (Schede selezionabili)
+            ========================================================== -->
+            <section class="pt-2 space-y-4">
+                <div class="text-center max-w-2xl mx-auto">
+                    <h2 class="text-2xl font-extrabold text-navy-900">Scegli il Piano di Adesione Annuale</h2>
+                    <p class="text-sm text-slate-600 mt-1">Clicca su una scheda per selezionarla e aggiornare immediatamente il riepilogo economico. Le commissioni sulle transazioni (4,99% esente IVA) sono aggiuntive rispetto alla quota annuale.</p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-5xl mx-auto print-grid-2">
+                    <!-- SCHEDA ADVANCE -->
+                    <div id="card-advance" onclick="selectPlan('advance')" class="cursor-pointer bg-white rounded-3xl p-6 sm:p-7 border-2 border-slate-200 shadow-sm hover:shadow-md transition relative flex flex-col justify-between print-card">
+                        <div>
+                            <div class="flex items-center justify-between mb-3">
+                                <span class="text-xs font-extrabold uppercase tracking-wider px-3 py-1 rounded-full bg-slate-100 text-navy-900">Advance</span>
+                                <span id="badge-selected-advance" class="hidden text-xs font-bold text-brand-blue bg-brand-soft px-3 py-1 rounded-full">✓ Selezionato</span>
+                            </div>
+                            <div class="flex items-baseline gap-2 mb-1">
+                                <span class="text-3xl sm:text-4xl font-extrabold text-navy-900">399 €</span>
+                                <span class="text-sm font-semibold text-slate-500">+ IVA / anno</span>
+                            </div>
+                            <p class="text-xs text-slate-500 mb-5">Totale IVA 22% inclusa: <strong>€ 486,78 / anno</strong></p>
+
+                            <ul class="space-y-2.5 text-sm text-slate-700">
+                                <li class="flex items-start gap-2.5"><span class="text-brand-blue font-bold">✓</span> Klarna e Scalapay</li>
+                                <li class="flex items-start gap-2.5"><span class="text-brand-blue font-bold">✓</span> App multiprovider</li>
+                                <li class="flex items-start gap-2.5"><span class="text-brand-blue font-bold">✓</span> Supporto IA</li>
+                                <li class="flex items-start gap-2.5"><span class="text-brand-blue font-bold">✓</span> Locandina digitale</li>
+                                <li class="flex items-start gap-2.5"><span class="text-brand-blue font-bold">✓</span> <span>Campagna Meta geolocalizzata di <strong>45 giorni</strong></span></li>
+                                <li class="flex items-start gap-2.5"><span class="text-brand-blue font-bold">✓</span> <span>Raggio della campagna: <strong>25 km</strong></span></li>
+                                <li class="flex items-start gap-2.5"><span class="text-brand-blue font-bold">✓</span> 6 vetrofanie</li>
+                                <li class="flex items-start gap-2.5"><span class="text-brand-blue font-bold">✓</span> 6 cavalieri da banco</li>
+                            </ul>
+                        </div>
+                        <button type="button" class="mt-6 w-full py-3 rounded-xl font-bold text-sm border border-navy-900 text-navy-900 hover:bg-navy-900 hover:text-white transition no-print">
+                            Seleziona Advance
+                        </button>
+                    </div>
+
+                    <!-- SCHEDA SUPERIOR -->
+                    <div id="card-superior" onclick="selectPlan('superior')" class="cursor-pointer bg-white rounded-3xl p-6 sm:p-7 border-2 border-brand-blue shadow-lg shadow-brand-blue/10 hover:shadow-xl transition relative flex flex-col justify-between print-card">
+                        <div class="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-brand-blue text-navy-950 text-[11px] font-extrabold uppercase tracking-wider px-4 py-1 rounded-full shadow">
+                            Consigliato · Massima Visibilità
+                        </div>
+                        <div>
+                            <div class="flex items-center justify-between mb-3">
+                                <span class="text-xs font-extrabold uppercase tracking-wider px-3 py-1 rounded-full bg-navy-900 text-white">Superior</span>
+                                <span id="badge-selected-superior" class="text-xs font-bold text-brand-blue bg-brand-soft px-3 py-1 rounded-full">✓ Selezionato</span>
+                            </div>
+                            <div class="flex items-baseline gap-2 mb-1">
+                                <span class="text-3xl sm:text-4xl font-extrabold text-navy-900">599 €</span>
+                                <span class="text-sm font-semibold text-slate-500">+ IVA / anno</span>
+                            </div>
+                            <p class="text-xs text-slate-500 mb-5">Totale IVA 22% inclusa: <strong>€ 730,78 / anno</strong></p>
+
+                            <ul class="space-y-2.5 text-sm text-slate-700">
+                                <li class="flex items-start gap-2.5"><span class="text-brand-blue font-bold">✓</span> Klarna e Scalapay</li>
+                                <li class="flex items-start gap-2.5"><span class="text-brand-blue font-bold">✓</span> App multiprovider</li>
+                                <li class="flex items-start gap-2.5"><span class="text-brand-blue font-bold">✓</span> Supporto IA</li>
+                                <li class="flex items-start gap-2.5"><span class="text-brand-blue font-bold">✓</span> Locandina digitale</li>
+                                <li class="flex items-start gap-2.5 bg-sky-50 -mx-2 px-2 py-1 rounded-lg"><span class="text-brand-blue font-bold">★</span> <span>Campagna Meta geolocalizzata di <strong>60 giorni</strong> (+15 gg)</span></li>
+                                <li class="flex items-start gap-2.5 bg-sky-50 -mx-2 px-2 py-1 rounded-lg"><span class="text-brand-blue font-bold">★</span> <span>Raggio della campagna: <strong>30 km</strong> (+5 km)</span></li>
+                                <li class="flex items-start gap-2.5"><span class="text-brand-blue font-bold">✓</span> 5 vetrofanie</li>
+                                <li class="flex items-start gap-2.5 bg-sky-50 -mx-2 px-2 py-1 rounded-lg"><span class="text-brand-blue font-bold">★</span> <span><strong>8 cavalieri da banco piccoli + 8 grandi</strong></span></li>
+                                <li class="flex items-start gap-2.5 bg-sky-50 -mx-2 px-2 py-1 rounded-lg"><span class="text-brand-blue font-bold">★</span> <span><strong>1 roll-up da 85 × 200 cm incluso</strong></span></li>
+                            </ul>
+                        </div>
+                        <button type="button" class="mt-6 w-full py-3 rounded-xl font-bold text-sm bg-navy-900 text-white hover:bg-navy-800 transition no-print">
+                            Seleziona Superior
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- =========================================================
+                 8. SPIEGAZIONE CAMPAGNA GEOLOCALIZZATA
+            ========================================================== -->
+            <section class="bg-navy-900 text-white rounded-3xl p-6 sm:p-8 shadow-md flex flex-col md:flex-row items-center gap-6 print-card">
+                <div class="w-16 h-16 rounded-2xl bg-brand-blue/20 border border-brand-blue/40 flex items-center justify-center shrink-0 text-3xl">
+                    📍
+                </div>
+                <div class="space-y-2 text-center md:text-left">
+                    <h3 class="text-lg font-bold text-white">Come funziona la Campagna Meta Geolocalizzata</h3>
+                    <p class="text-sm text-slate-300 leading-relaxed">
+                        La campagna Meta geolocalizzata permette di comunicare agli utenti Klarna e Scalapay presenti nell'area interessata che presso l'attività commerciale è possibile effettuare acquisti con pagamento rateale.
+                        <strong class="text-white">Advance</strong> prevede <strong class="text-brand-light">45 giorni</strong> di campagna con raggio di <strong class="text-brand-light">25 km</strong>.
+                        <strong class="text-white">Superior</strong> prevede <strong class="text-brand-light">60 giorni</strong> di campagna con raggio di <strong class="text-brand-light">30 km</strong>.
+                    </p>
+                </div>
+            </section>
+
+            <!-- =========================================================
+                 10. DISCLAIMER OBBLIGATORIO
+            ========================================================== -->
+            <footer class="bg-white border border-slate-200 rounded-2xl p-5 text-xs text-slate-500 leading-relaxed text-center print-card">
+                Le simulazioni sono puramente indicative e si basano sui dati e sulle percentuali ipotizzate dall'utente. Non costituiscono una previsione né una garanzia di vendita o di fatturato. Il risultato economico effettivo dipende dalle caratteristiche dell'attività, dai margini, dai costi aziendali e dall'effettivo utilizzo dei sistemi di pagamento.
+            </footer>
+        </main>
+    </div>
+
+    <!-- =========================================================
+         JAVASCRIPT: LOGICA, CALCOLI, CHART.JS, LOCALSTORAGE
+    ========================================================== -->
+    <script>
+        /* ---------------- COSTANTI E STATO ---------------- */
+        const CREDENTIALS = {
+            user: 'admin',
+            pass: '3rate2026'
+        };
+
+        const PLANS = {
+            advance: {
+                name: 'Advance',
+                netFee: 399.00,
+                vatRate: 0.22,
+                grossFee: 399.00 * 1.22 // 486.78
+            },
+            superior: {
+                name: 'Superior',
+                netFee: 599.00,
+                vatRate: 0.22,
+                grossFee: 599.00 * 1.22 // 730.78
+            }
+        };
+
+        const COMMISSION_RATE = 0.0499; // 4,99% esente IVA
+        const STORAGE_KEY_SESSION = '3rate_session_active';
+        const STORAGE_KEY_SAVED = '3rate_saved_simulations';
+
+        let state = {
+            period: 'monthly', // 'monthly' | 'annual'
+            plan: 'superior',  // 'advance' | 'superior'
+            presentationMode: false
+        };
+
+        let chartInstance = null;
+        let confirmCallback = null;
+
+        /* ---------------- UTILITÀ FORMATTAZIONE ---------------- */
+        function formatEuro(value) {
+            return new Intl.NumberFormat('it-IT', {
+                style: 'currency',
+                currency: 'EUR',
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            }).format(value);
+        }
+
+        function formatNumber(value) {
+            return new Intl.NumberFormat('it-IT', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            }).format(value);
+        }
+
+        function showToast(message, icon = 'ℹ️') {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-icon').textContent = icon;
+            document.getElementById('toast-message').textContent = message;
+            toast.classList.remove('hidden');
+            setTimeout(() => toast.classList.add('hidden'), 3200);
+        }
+
+        /* ---------------- AUTENTICAZIONE LOCALE ---------------- */
+        function checkSession() {
+            const active = localStorage.getItem(STORAGE_KEY_SESSION) === 'true';
+            if (active) {
+                showScreen('hero');
+            } else {
+                showScreen('login');
+            }
+        }
+
+        document.getElementById('login-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const user = document.getElementById('login-user').value.trim();
+            const pass = document.getElementById('login-pass').value;
+            const remember = document.getElementById('login-remember').checked;
+            const errEl = document.getElementById('login-error');
+
+            if (user === CREDENTIALS.user && pass === CREDENTIALS.pass) {
+                errEl.classList.add('hidden');
+                if (remember) {
+                    localStorage.setItem(STORAGE_KEY_SESSION, 'true');
+                }
+                showScreen('hero');
+                showToast('Accesso effettuato correttamente', '✅');
+            } else {
+                errEl.classList.remove('hidden');
+            }
+        });
+
+        function logout() {
+            localStorage.removeItem(STORAGE_KEY_SESSION);
+            document.getElementById('login-pass').value = '';
+            showScreen('login');
+        }
+
+        /* ---------------- NAVIGAZIONE SCHERMATE ---------------- */
+        function showScreen(name) {
+            document.getElementById('login-screen').classList.add('hidden');
+            document.getElementById('hero-screen').classList.add('hidden');
+            document.getElementById('dashboard-screen').classList.add('hidden');
+
+            if (name === 'login') document.getElementById('login-screen').classList.remove('hidden');
+            if (name === 'hero') document.getElementById('hero-screen').classList.remove('hidden');
+            if (name === 'dashboard') {
+                document.getElementById('dashboard-screen').classList.remove('hidden');
+                initChart();
+                calculateAndRender();
+            }
+        }
+
+        function openDashboard() {
+            showScreen('dashboard');
+        }
+
+        function backToHero() {
+            if (state.presentationMode) togglePresentationMode();
+            showScreen('hero');
+        }
+
+        /* ---------------- PERIODO & PIANO ---------------- */
+        function setPeriod(period) {
+            state.period = period;
+            const btnM = document.getElementById('btn-period-monthly');
+            const btnA = document.getElementById('btn-period-annual');
+            const label = document.getElementById('header-period-label');
+            const badge = document.getElementById('badge-period');
+            const chartBadge = document.getElementById('chart-period-badge');
+            const tableNote = document.getElementById('table-period-note');
+
+            if (period === 'monthly') {
+                btnM.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold transition bg-brand-blue text-navy-950 shadow';
+                btnA.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold transition text-slate-300 hover:text-white';
+                label.textContent = 'Periodo attivo: Simulazione Mensile';
+                badge.textContent = 'MENSILE';
+                chartBadge.textContent = 'Vista Mensile';
+                tableNote.textContent = 'periodo mensile';
+            } else {
+                btnA.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold transition bg-brand-blue text-navy-950 shadow';
+                btnM.className = 'px-3.5 py-1.5 rounded-lg text-xs font-bold transition text-slate-300 hover:text-white';
+                label.textContent = 'Periodo attivo: Simulazione Annuale (×12)';
+                badge.textContent = 'ANNUALE';
+                chartBadge.textContent = 'Vista Annuale';
+                tableNote.textContent = 'periodo annuale';
+            }
+            calculateAndRender();
+        }
+
+        function selectPlan(planKey) {
+            state.plan = planKey;
+            const cardAdv = document.getElementById('card-advance');
+            const cardSup = document.getElementById('card-superior');
+            const badgeAdv = document.getElementById('badge-selected-advance');
+            const badgeSup = document.getElementById('badge-selected-superior');
+
+            if (planKey === 'advance') {
+                cardAdv.className = 'cursor-pointer bg-white rounded-3xl p-6 sm:p-7 border-2 border-brand-blue shadow-lg shadow-brand-blue/10 transition relative flex flex-col justify-between print-card';
+                cardSup.className = 'cursor-pointer bg-white rounded-3xl p-6 sm:p-7 border-2 border-slate-200 shadow-sm hover:shadow-md transition relative flex flex-col justify-between print-card';
+                badgeAdv.classList.remove('hidden');
+                badgeSup.classList.add('hidden');
+            } else {
+                cardSup.className = 'cursor-pointer bg-white rounded-3xl p-6 sm:p-7 border-2 border-brand-blue shadow-lg shadow-brand-blue/10 transition relative flex flex-col justify-between print-card';
+                cardAdv.className = 'cursor-pointer bg-white rounded-3xl p-6 sm:p-7 border-2 border-slate-200 shadow-sm hover:shadow-md transition relative flex flex-col justify-between print-card';
+                badgeSup.classList.remove('hidden');
+                badgeAdv.classList.add('hidden');
+            }
+            calculateAndRender();
+        }
+
+        /* ---------------- PRESENTAZIONE CLIENTE ---------------- */
+        function togglePresentationMode() {
+            state.presentationMode = !state.presentationMode;
+            document.body.classList.toggle('presentation-mode', state.presentationMode);
+            const btn = document.getElementById('btn-presentation');
+            if (state.presentationMode) {
+                btn.textContent = 'Esci da Presentazione';
+                showToast('Modalità Presentazione Cliente attivata', '🎯');
+            } else {
+                btn.textContent = 'Presentazione Cliente';
+            }
+            setTimeout(() => {
+                if (chartInstance) chartInstance.resize();
+            }, 100);
+        }
+
+        /* ---------------- MOTORE DI CALCOLO ---------------- */
+        function getInputs() {
+            const company = document.getElementById('input-company').value.trim() || 'Azienda Cliente';
+            const sector = document.getElementById('input-sector').value;
+            const ticket = Math.max(0, parseFloat(document.getElementById('input-ticket').value) || 0);
+            const lostMonthly = Math.max(0, parseFloat(document.getElementById('input-lost').value) || 0);
+            const recoveryPct = Math.min(100, Math.max(0, parseFloat(document.getElementById('input-recovery-num').value) || 0));
+            const volumeMonthly = Math.max(0, parseFloat(document.getElementById('input-volume').value) || 0);
+            return { company, sector, ticket, lostMonthly, recoveryPct, volumeMonthly };
+        }
+
+        function calculateMetrics(inputs, factor, planKey) {
+            const lostPeriod = inputs.lostMonthly * factor;
+            const salesRecovered = lostPeriod * (inputs.recoveryPct / 100);
+            const revenueRecovered = salesRecovered * inputs.ticket;
+
+            const volumePeriod = inputs.volumeMonthly * factor;
+            const commission = volumePeriod * COMMISSION_RATE; // esente IVA
+
+            const plan = PLANS[planKey];
+            const feeNet = plan.netFee;
+            const feeGross = plan.grossFee; // quota sempre annuale + IVA 22%
+
+            const totalCostsGross = commission + feeGross;
+            const diffIndicative = revenueRecovered - totalCostsGross;
+
+            return {
+                lostPeriod,
+                salesRecovered,
+                revenueRecovered,
+                volumePeriod,
+                commission,
+                feeNet,
+                feeGross,
+                totalCostsGross,
+                diffIndicative
+            };
+        }
+
+        function calculateAndRender() {
+            const inputs = getInputs();
+            const factor = state.period === 'annual' ? 12 : 1;
+
+            // Aggiorna suggerimenti annualizzati nella colonna input
+            document.getElementById('hint-lost-annual').innerHTML =
+                `In modalità annuale corrisponde a <strong>${formatNumber(inputs.lostMonthly * 12).replace(',00', '')}</strong> opportunità.`;
+            document.getElementById('hint-volume-annual').textContent =
+                `Annualizzato: ${formatEuro(inputs.volumeMonthly * 12)}`;
+
+            // Calcoli per il piano selezionato nel periodo attivo
+            const current = calculateMetrics(inputs, factor, state.plan);
+            const monthlyRef = calculateMetrics(inputs, 1, state.plan);
+            const annualRef = calculateMetrics(inputs, 12, state.plan);
+
+            // Intestazione riepilogo
+            document.getElementById('summary-company-title').textContent = inputs.company;
+            document.getElementById('summary-sector-subtitle').innerHTML =
+                `Settore: ${inputs.sector} · Piano selezionato: <strong class="text-white">${PLANS[state.plan].name}</strong>`;
+            document.getElementById('hero-diff-value').textContent = formatEuro(current.diffIndicative);
+
+            // Colora la differenza in base al segno
+            const heroDiffEl = document.getElementById('hero-diff-value');
+            if (current.diffIndicative >= 0) {
+                heroDiffEl.className = 'text-2xl sm:text-3xl font-extrabold text-brand-light';
+            } else {
+                heroDiffEl.className = 'text-2xl sm:text-3xl font-extrabold text-rose-300';
+            }
+
+            // KPI Card
+            document.getElementById('kpi-revenue').textContent = formatEuro(current.revenueRecovered);
+            document.getElementById('kpi-revenue-sub').textContent =
+                state.period === 'monthly' ? 'Riferito al mese selezionato' : 'Riferito all\'intero anno (×12)';
+
+            document.getElementById('kpi-sales').textContent = formatNumber(current.salesRecovered);
+            document.getElementById('kpi-volume').textContent = formatEuro(current.volumePeriod);
+            document.getElementById('kpi-commission').textContent = formatEuro(current.commission);
+
+            document.getElementById('kpi-plan-tag').textContent = PLANS[state.plan].name;
+            document.getElementById('kpi-fee-gross').textContent = formatEuro(current.feeGross);
+            const monthlyHint = state.period === 'monthly'
+                ? ` · rateo rif. ${formatEuro(current.feeGross / 12)}/mese`
+                : '';
+            document.getElementById('kpi-fee-detail').textContent =
+                `${formatEuro(current.feeNet)} + IVA 22% (annuale)${monthlyHint}`;
+
+            document.getElementById('kpi-total-costs').textContent = formatEuro(current.totalCostsGross);
+
+            // Box rapidi Mese / Anno
+            document.getElementById('quick-rev-monthly').textContent = formatEuro(monthlyRef.revenueRecovered);
+            document.getElementById('quick-rev-annual').textContent = formatEuro(annualRef.revenueRecovered);
+
+            // Tabella confronto Advance vs Superior
+            const adv = calculateMetrics(inputs, factor, 'advance');
+            const sup = calculateMetrics(inputs, factor, 'superior');
+
+            document.getElementById('cmp-adv-rev').textContent = formatEuro(adv.revenueRecovered);
+            document.getElementById('cmp-sup-rev').textContent = formatEuro(sup.revenueRecovered);
+            document.getElementById('cmp-adv-comm').textContent = formatEuro(adv.commission);
+            document.getElementById('cmp-sup-comm').textContent = formatEuro(sup.commission);
+            document.getElementById('cmp-adv-total').textContent = formatEuro(adv.totalCostsGross);
+            document.getElementById('cmp-sup-total').textContent = formatEuro(sup.totalCostsGross);
+            document.getElementById('cmp-adv-diff').textContent = formatEuro(adv.diffIndicative);
+            document.getElementById('cmp-sup-diff').textContent = formatEuro(sup.diffIndicative);
+
+            // Aggiorna campi Stampa / PDF
+            document.getElementById('print-date').textContent = new Date().toLocaleDateString('it-IT');
+            document.getElementById('print-period').textContent = state.period === 'monthly' ? 'Simulazione Mensile' : 'Simulazione Annuale (×12)';
+            document.getElementById('print-plan').textContent = `${PLANS[state.plan].name} (${formatEuro(PLANS[state.plan].netFee)} + IVA)`;
+            document.getElementById('print-company').textContent = inputs.company;
+            document.getElementById('print-sector').textContent = inputs.sector;
+
+            // Aggiorna grafico Chart.js
+            updateChart(current);
+        }
+
+        /* ---------------- CHART.JS ---------------- */
+        function initChart() {
+            if (chartInstance) return;
+            const ctx = document.getElementById('comparisonChart').getContext('2d');
+            chartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: [
+                        'Fatturato recuperabile',
+                        'Commissioni 3Rate (4,99%)',
+                        'Quota annuale (IVA incl.)',
+                        'Totale costi stimati'
+                    ],
+                    datasets: [{
+                        label: 'Importo (€)',
+                        data: [0, 0, 0, 0],
+                        backgroundColor: [
+                            '#00A8E8',
+                            '#F59E0B',
+                            '#112240',
+                            '#E11D48'
+                        ],
+                        borderRadius: 10,
+                        barPercentage: 0.65
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return ' ' + formatEuro(context.parsed.y);
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: function(value) {
+                                    return '€ ' + value.toLocaleString('it-IT');
+                                }
+                            },
+                            grid: {
+                                color: '#E2E8F0'
+                            }
+                        },
+                        x: {
+                            grid: { display: false }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateChart(data) {
+            if (!chartInstance) return;
+            chartInstance.data.datasets[0].data = [
+                Number(data.revenueRecovered.toFixed(2)),
+                Number(data.commission.toFixed(2)),
+                Number(data.feeGross.toFixed(2)),
+                Number(data.totalCostsGross.toFixed(2))
+            ];
+            chartInstance.update();
+        }
+
+        /* ---------------- SINCRONIZZAZIONE INPUT ---------------- */
+        const rangeInput = document.getElementById('input-recovery-range');
+        const numInput = document.getElementById('input-recovery-num');
+
+        rangeInput.addEventListener('input', () => {
+            numInput.value = rangeInput.value;
+            calculateAndRender();
+        });
+
+        numInput.addEventListener('input', () => {
+            let v = parseFloat(numInput.value);
+            if (isNaN(v)) v = 0;
+            if (v > 100) v = 100;
+            if (v < 0) v = 0;
+            rangeInput.value = v;
+            calculateAndRender();
+        });
+
+        ['input-company', 'input-sector', 'input-ticket', 'input-lost', 'input-volume'].forEach(id => {
+            document.getElementById(id).addEventListener('input', calculateAndRender);
+        });
+
+        /* ---------------- SALVATAGGIO / ARCHIVIO LOCALSTORAGE ---------------- */
+        function getSavedList() {
+            try {
+                return JSON.parse(localStorage.getItem(STORAGE_KEY_SAVED) || '[]');
+            } catch {
+                return [];
+            }
+        }
+
+        function saveSimulation() {
+            const inputs = getInputs();
+            const list = getSavedList();
+            const entry = {
+                id: Date.now(),
+                savedAt: new Date().toLocaleString('it-IT'),
+                period: state.period,
+                plan: state.plan,
+                inputs
+            };
+            list.unshift(entry);
+            localStorage.setItem(STORAGE_KEY_SAVED, JSON.stringify(list));
+            showToast(`Simulazione salvata per "${inputs.company}"`, '💾');
+        }
+
+        function openSavedModal() {
+            const modal = document.getElementById('modal-saved');
+            const container = document.getElementById('saved-list');
+            const list = getSavedList();
+
+            if (list.length === 0) {
+                container.innerHTML = `<p class="text-sm text-slate-500 text-center py-8">Nessuna simulazione salvata al momento.</p>`;
+            } else {
+                container.innerHTML = list.map(item => `
+                    <div class="border border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-brand-blue transition">
+                        <div>
+                            <h4 class="font-bold text-navy-900 text-sm">${item.inputs.company}</h4>
+                            <p class="text-xs text-slate-500">${item.inputs.sector} · Piano: <strong>${PLANS[item.plan].name}</strong> · ${item.period === 'annual' ? 'Annuale' : 'Mensile'}</p>
+                            <p class="text-[11px] text-slate-400 mt-0.5">Salvata il ${item.savedAt}</p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button onclick="loadSimulation(${item.id})" class="px-3.5 py-1.5 rounded-lg bg-brand-blue text-navy-950 text-xs font-bold hover:bg-brand-light transition">Carica</button>
+                            <button onclick="deleteSimulation(${item.id})" class="px-3 py-1.5 rounded-lg bg-red-50 text-red-600 text-xs font-semibold hover:bg-red-100 transition">Elimina</button>
+                        </div>
+                    </div>
+                `).join('');
+            }
+            modal.classList.remove('hidden');
+        }
+
+        function closeSavedModal() {
+            document.getElementById('modal-saved').classList.add('hidden');
+        }
+
+        function loadSimulation(id) {
+            const item = getSavedList().find(x => x.id === id);
+            if (!item) return;
+
+            document.getElementById('input-company').value = item.inputs.company;
+            document.getElementById('input-sector').value = item.inputs.sector;
+            document.getElementById('input-ticket').value = item.inputs.ticket;
+            document.getElementById('input-lost').value = item.inputs.lostMonthly;
+            document.getElementById('input-recovery-num').value = item.inputs.recoveryPct;
+            document.getElementById('input-recovery-range').value = item.inputs.recoveryPct;
+            document.getElementById('input-volume').value = item.inputs.volumeMonthly;
+
+            state.period = item.period;
+            state.plan = item.plan;
+
+            closeSavedModal();
+            showScreen('dashboard');
+            setPeriod(item.period);
+            selectPlan(item.plan);
+            showToast(`Simulazione "${item.inputs.company}" caricata`, '📂');
+        }
+
+        function deleteSimulation(id) {
+            const list = getSavedList().filter(x => x.id !== id);
+            localStorage.setItem(STORAGE_KEY_SAVED, JSON.stringify(list));
+            openSavedModal();
+            showToast('Simulazione eliminata', '🗑️');
+        }
+
+        /* ---------------- ESPORTAZIONE PDF / STAMPA ---------------- */
+        function exportPDF() {
+            calculateAndRender();
+            window.print();
+        }
+
+        /* ---------------- AZZERAMENTO CON CONFERMA ---------------- */
+        function confirmReset() {
+            document.getElementById('confirm-title').textContent = 'Azzerare la simulazione?';
+            document.getElementById('confirm-text').textContent = 'Tutti i dati inseriti verranno riportati a zero. Le simulazioni salvate in archivio non verranno cancellate.';
+            document.getElementById('modal-confirm').classList.remove('hidden');
+            confirmCallback = () => {
+                document.getElementById('input-company').value = '';
+                document.getElementById('input-sector').value = 'Negozi e commercio';
+                document.getElementById('input-ticket').value = 0;
+                document.getElementById('input-lost').value = 0;
+                document.getElementById('input-recovery-num').value = 0;
+                document.getElementById('input-recovery-range').value = 0;
+                document.getElementById('input-volume').value = 0;
+                calculateAndRender();
+                showToast('Simulazione azzerata', '🔄');
+            };
+        }
+
+        document.getElementById('confirm-cancel').addEventListener('click', () => {
+            document.getElementById('modal-confirm').classList.add('hidden');
+            confirmCallback = null;
+        });
+
+        document.getElementById('confirm-ok').addEventListener('click', () => {
+            document.getElementById('modal-confirm').classList.add('hidden');
+            if (typeof confirmCallback === 'function') {
+                confirmCallback();
+                confirmCallback = null;
+            }
+        });
+
+        /* ---------------- AVVIO ---------------- */
+        window.addEventListener('DOMContentLoaded', () => {
+            checkSession();
+        });
+    </script>
+</body>
+</html>
